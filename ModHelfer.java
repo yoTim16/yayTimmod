@@ -37,6 +37,7 @@ public class ModHelfer implements ClientModInitializer {
     public static final Storage STORAGE = new Storage();
     public static final List<Flagged> FLAGGED = new ArrayList<>();
     private static final Filter FILTER = new Filter();
+    private static final Hotkeys HOTKEYS = new Hotkeys();
     private static Supplier<Screen> pending;
 
     public record Flagged(String time, String player, String message, String reasons) {}
@@ -50,19 +51,22 @@ public class ModHelfer implements ClientModInitializer {
         KeyMapping flagged = key("flagged", GLFW.GLFW_KEY_J, category);
         KeyMapping quick = key("quick", GLFW.GLFW_KEY_V, category);
         KeyMapping hud = key("hud", GLFW.GLFW_KEY_H, category);
+        KeyMapping menu = key("menu", GLFW.GLFW_KEY_K, category);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (pending != null) {
                 client.setScreen(pending.get());
                 pending = null;
             }
-            while (punish.consumeClick()) client.setScreen(new PlayerScreen(lookedAtPlayer()));
-            while (flagged.consumeClick()) client.setScreen(new FlaggedScreen());
-            while (quick.consumeClick()) client.setScreen(new QuickScreen(lookedAtPlayer()));
+            while (punish.consumeClick()) client.setScreen(new PlayerScreen(lookedAtPlayer(), null));
+            while (flagged.consumeClick()) client.setScreen(new FlaggedScreen(null));
+            while (quick.consumeClick()) client.setScreen(new QuickScreen(lookedAtPlayer(), null));
+            while (menu.consumeClick()) client.setScreen(new MainScreen());
             while (hud.consumeClick()) {
                 STORAGE.config.hud = !STORAGE.config.hud;
                 STORAGE.saveConfig();
             }
+            pollHotkeys(client);
         });
 
         // signierter Spielerchat (Vanilla)
@@ -81,12 +85,21 @@ public class ModHelfer implements ClientModInitializer {
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(literal("mh")
                 .executes(c -> {
-                    say("/mh strafe <Spieler> | notiz <Spieler> <Text> | wort add/remove <Wort> | test <Text> | reload");
+                    say("/mh menu | strafe <Spieler> | notiz <Spieler> <Text> | wort add/remove <Wort> | profil <Name> | test <Text> | reload");
                     return 1;
                 })
+                .then(literal("menu").executes(c -> {
+                    pending = MainScreen::new;
+                    return 1;
+                }))
+                .then(literal("profil").then(argument("name", StringArgumentType.word()).executes(c -> {
+                    String name = StringArgumentType.getString(c, "name");
+                    say(STORAGE.switchProfile(name) ? "Profil: " + STORAGE.profile() : "Profil nicht gefunden: " + name);
+                    return 1;
+                })))
                 .then(literal("strafe").then(argument("spieler", StringArgumentType.word()).executes(c -> {
                     String name = StringArgumentType.getString(c, "spieler");
-                    pending = () -> new PunishScreen(name);
+                    pending = () -> new PunishScreen(name, null);
                     return 1;
                 })))
                 .then(literal("notiz").then(argument("spieler", StringArgumentType.word())
@@ -97,21 +110,25 @@ public class ModHelfer implements ClientModInitializer {
                         }))))
                 .then(literal("wort")
                         .then(literal("add").then(argument("wort", StringArgumentType.greedyString()).executes(c -> {
-                            String word = StringArgumentType.getString(c, "wort").toLowerCase(Locale.ROOT);
+                            String word = cleanWord(StringArgumentType.getString(c, "wort"));
+                            if (Filter.pattern(word) == null) {
+                                say("Ungültiger Eintrag oder fehlerhafte Regex.");
+                                return 0;
+                            }
                             if (!STORAGE.config.badWords.contains(word)) STORAGE.config.badWords.add(word);
                             STORAGE.saveConfig();
                             say("Wort hinzugefügt: " + word);
                             return 1;
                         })))
                         .then(literal("remove").then(argument("wort", StringArgumentType.greedyString()).executes(c -> {
-                            boolean removed = STORAGE.config.badWords.remove(
-                                    StringArgumentType.getString(c, "wort").toLowerCase(Locale.ROOT));
+                            boolean removed = STORAGE.config.badWords.remove(cleanWord(StringArgumentType.getString(c, "wort")));
                             STORAGE.saveConfig();
                             say(removed ? "Wort entfernt." : "Wort nicht in der Liste.");
                             return 1;
                         }))))
                 .then(literal("test").then(argument("text", StringArgumentType.greedyString()).executes(c -> {
-                    handle("Testspieler", StringArgumentType.getString(c, "text"));
+                    List<String> reasons = handle("Testspieler", StringArgumentType.getString(c, "text"));
+                    say(reasons.isEmpty() ? "Unauffällig." : "Erkannt: " + String.join(", ", reasons));
                     return 1;
                 })))
                 .then(literal("reload").executes(c -> {
@@ -125,38 +142,80 @@ public class ModHelfer implements ClientModInitializer {
                 new KeyMapping("key.modhelfer." + name, InputConstants.Type.KEYSYM, code, category));
     }
 
+    private static String cleanWord(String word) {
+        return word.startsWith(Filter.REGEX_PREFIX) ? word : word.toLowerCase(Locale.ROOT);
+    }
+
+    private static void pollHotkeys(Minecraft client) {
+        List<Integer> bound = STORAGE.config.quickActions.stream().map(q -> q.key).toList();
+        boolean allowed = client.player != null && client.screen == null;
+        for (int key : HOTKEYS.poll(bound, k -> InputConstants.isKeyDown(client.getWindow(), k), allowed)) {
+            // ein Menue kann gerade durch eine andere Taste aufgegangen sein
+            if (client.screen != null) return;
+            STORAGE.config.quickActions.stream().filter(q -> q.key == key).findFirst().ifPresent(ModHelfer::hotkey);
+        }
+    }
+
+    private static void hotkey(Config.Quick action) {
+        Minecraft mc = Minecraft.getInstance();
+        String target = action.needsPlayer() ? lookedAtPlayer() : null;
+        if (action.needsPlayer() && target == null) {
+            mc.setScreen(new PlayerScreen(null, null, name -> {
+                mc.setScreen(null);
+                send(action.resolve(name));
+            }));
+            return;
+        }
+        String command = action.resolve(target);
+        if (action.askTwice && !HOTKEYS.confirm(action.key + " " + command, System.currentTimeMillis())) {
+            if (mc.player != null) {
+                mc.player.displayClientMessage(Component.literal("Nochmal " + keyName(action.key) + " drücken: " + command)
+                        .withStyle(ChatFormatting.YELLOW), true);
+            }
+            return;
+        }
+        send(command);
+    }
+
+    public static String keyName(int code) {
+        return InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
+    }
+
+    public static String keyId(int code) {
+        return InputConstants.Type.KEYSYM.getOrCreate(code).getName();
+    }
+
     private static void handleLine(String line) {
         String[] parsed = Filter.parseLine(line, onlineNames());
         if (parsed != null) handle(parsed[0], parsed[1]);
     }
 
-    private static void handle(String player, String text) {
+    private static List<String> handle(String player, String text) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && player.equalsIgnoreCase(mc.player.getGameProfile().name())) return;
+        if (mc.player != null && player.equalsIgnoreCase(mc.player.getGameProfile().name())) return List.of();
         if (STORAGE.config.logAllChat) STORAGE.log("chat", player + ": " + text);
         List<String> reasons = FILTER.check(player, text, System.currentTimeMillis(), STORAGE.config);
-        if (reasons.isEmpty()) return;
+        if (reasons.isEmpty()) return reasons;
         String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
         String joined = String.join(", ", reasons);
         FLAGGED.add(0, new Flagged(time, player, text, joined));
         if (FLAGGED.size() > 200) FLAGGED.remove(FLAGGED.size() - 1);
         STORAGE.log("auffaellig", player + " [" + joined + "]: " + text);
         if (STORAGE.config.sound) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f));
+        return reasons;
     }
 
     private static void renderHud(GuiGraphics graphics) {
         Minecraft mc = Minecraft.getInstance();
-        if (!STORAGE.config.hud || FLAGGED.isEmpty() || mc.options.hideGui) return;
-        int width = Math.min(220, graphics.guiWidth() / 2);
-        int x = graphics.guiWidth() - width - 4;
-        int count = Math.min(5, FLAGGED.size());
-        graphics.fill(x - 2, 2, x + width + 2, 18 + count * 20, 0x90000000);
-        graphics.drawString(mc.font, "Filter-Chat", x, 5, 0xFFFF5555);
-        for (int i = 0; i < count; i++) {
-            Flagged f = FLAGGED.get(i);
-            int y = 17 + i * 20;
-            graphics.drawString(mc.font, mc.font.plainSubstrByWidth(f.time() + " " + f.player() + " (" + f.reasons() + ")", width), x, y, 0xFFFFAA00);
-            graphics.drawString(mc.font, mc.font.plainSubstrByWidth(f.message(), width), x, y + 9, 0xFFFFFFFF);
+        if (mc.options.hideGui || mc.screen instanceof HudEditScreen) return;
+        Config c = STORAGE.config;
+        if (c.hud && !FLAGGED.isEmpty()) {
+            Hud.drawFilter(graphics, mc.font, c, FLAGGED,
+                    Hud.filterBox(c, FLAGGED.size(), graphics.guiWidth(), graphics.guiHeight()));
+        }
+        List<String> rows = Hud.quickRows(c, false);
+        if (c.quickHud && !rows.isEmpty()) {
+            Hud.drawQuick(graphics, mc.font, c, rows, Hud.quickBox(c, rows.size(), graphics.guiWidth(), graphics.guiHeight()));
         }
     }
 
@@ -179,9 +238,12 @@ public class ModHelfer implements ClientModInitializer {
     /** Sendet einen Befehl oder, mit "say:" davor, eine Chatnachricht. */
     public static void send(String action) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-        if (action.startsWith("say:")) mc.player.connection.sendChat(action.substring(4));
-        else mc.player.connection.sendCommand(action.startsWith("/") ? action.substring(1) : action);
+        if (mc.player == null || action.isBlank()) return;
+        if (action.startsWith("say:")) {
+            String text = action.substring(4).trim();
+            // laengere Chatnachrichten lehnt der Server ab
+            if (!text.isEmpty()) mc.player.connection.sendChat(text.length() > 256 ? text.substring(0, 256) : text);
+        } else mc.player.connection.sendCommand(action.startsWith("/") ? action.substring(1) : action);
     }
 
     public static void say(String text) {

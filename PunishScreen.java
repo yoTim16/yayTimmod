@@ -1,8 +1,7 @@
 package de.modhelfer;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.screens.Screen;
 
 import java.util.List;
 
@@ -16,8 +15,8 @@ public class PunishScreen extends BaseScreen {
     private String note = "";
     private boolean confirm;
 
-    public PunishScreen(String player) {
-        super("Spieler: " + player);
+    public PunishScreen(String player, Screen parent) {
+        super("Spieler: " + player, parent);
         this.player = player;
     }
 
@@ -48,12 +47,7 @@ public class PunishScreen extends BaseScreen {
                 () -> { duration++; changed(); });
         button("Grund: " + pick(c.reasons, reason), left, 48, 308, () -> { reason++; changed(); });
 
-        EditBox customBox = new EditBox(font, left, 72, 308, 20, Component.literal("Eigener Grund"));
-        customBox.setHint(Component.literal("Eigener Grund (optional)"));
-        customBox.setMaxLength(100);
-        customBox.setValue(custom);
-        customBox.setResponder(v -> { custom = v; confirm = false; });
-        addRenderableWidget(customBox);
+        field("Eigener Grund (optional)", left, 72, 308, custom, 100, v -> { custom = v; confirm = false; });
 
         button(confirm ? "Wirklich senden? Nochmal klicken" : "Strafe ausführen", left, 108, 308, () -> {
             if (!confirm) {
@@ -62,17 +56,12 @@ public class PunishScreen extends BaseScreen {
                 return;
             }
             String command = command();
+            minecraft.setScreen(null);
             ModHelfer.send(command);
             ModHelfer.STORAGE.addNote(player, "Befehl gesendet: /" + command);
-            onClose();
         });
 
-        EditBox noteBox = new EditBox(font, left, 134, 230, 20, Component.literal("Notiz"));
-        noteBox.setHint(Component.literal("Neue Notiz"));
-        noteBox.setMaxLength(200);
-        noteBox.setValue(note);
-        noteBox.setResponder(v -> note = v);
-        addRenderableWidget(noteBox);
+        field("Neue Notiz", left, 134, 230, note, 200, v -> note = v);
         button("Speichern", left + 234, 134, 74, () -> {
             if (note.isBlank()) return;
             ModHelfer.STORAGE.addNote(player, note.trim());
@@ -80,8 +69,8 @@ public class PunishScreen extends BaseScreen {
             rebuildWidgets();
         });
 
-        button("Schnellbefehle", left, height - 28, 150, () -> minecraft.setScreen(new QuickScreen(player)));
-        button("Schließen", left + 158, height - 28, 150, this::onClose);
+        button("Schnellbefehle", left, height - 28, 150, () -> minecraft.setScreen(new QuickScreen(player, this)));
+        button("Zurück", left + 158, height - 28, 150, this::onClose);
     }
 
     private void changed() {
@@ -95,11 +84,11 @@ public class PunishScreen extends BaseScreen {
         Config c = ModHelfer.STORAGE.config;
         if (c.punishments.isEmpty() || c.durations.isEmpty() || c.reasons.isEmpty()) return;
         int left = width / 2 - 154;
-        graphics.drawString(font, font.plainSubstrByWidth("/" + command(), 308), left, 96, 0xFFFFFF55);
+        line(graphics, "/" + command(), left, 96, 308, c.style.nameColor);
         List<String> notes = ModHelfer.STORAGE.notes(player);
         int y = 160;
         for (int i = notes.size() - 1; i >= 0 && y < height - 40; i--, y += 10) {
-            graphics.drawString(font, font.plainSubstrByWidth(notes.get(i), 308), left, y, 0xFFCCCCCC);
+            line(graphics, notes.get(i), left, y, 308, c.style.textColor);
         }
     }
 }

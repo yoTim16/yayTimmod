@@ -4,14 +4,23 @@ Reine Client-Mod. Du brauchst Fabric Loader (ab 0.18.1), Fabric API und Java 21.
 
 ## Bauen
     ./gradlew build          (Windows: gradlew.bat build)
-Die fertige Datei ist build/libs/modhelfer-1.0.0.jar (nicht die -sources.jar).
+Die fertige Datei ist build/libs/modhelfer-1.1.0.jar (nicht die -sources.jar).
 Ab in den mods-Ordner, zusammen mit Fabric API.
 
 ## Tasten (in den Steuerungsoptionen änderbar)
 - G  Straf-Menü (angeschauter Spieler ist vorausgewählt)
 - J  Filter-Chat
 - V  Schnellbefehle und Textbausteine
-- H  Filter-Fenster oben rechts ein/aus
+- H  Filter-Fenster ein/aus
+- K  Hauptmenü (alles im Spiel einstellbar)
+
+## Neu in 1.1
+- Eigene Hotkeys: K, "Hotkeys bearbeiten", Befehl wählen, auf "Hotkey" klicken, Taste drücken
+- Fenster verschieben und vergrößern: K, "Fenster verschieben"
+- Farben: K, "Style und Farben"
+- Profile: K, "Profil" (auch /mh profil <name>)
+- Wortfilter erkennt gestreckte und getrennte Schreibweisen. Eigene Muster mit regex:
+  Beispiel:  regex:h[uv]+r+[e3]n
 
 ## Befehle
 - /mh strafe <Spieler>
@@ -21,7 +30,8 @@ Ab in den mods-Ordner, zusammen mit Fabric API.
 - /mh reload            Config neu laden
 
 ## Dateien in config/modhelfer/
-- config.json            Befehle, Gründe, Dauern, Textbausteine, Wortliste
+- config.json            Profil "standard"
+- profiles/NAME.json     weitere Profile
 - notes.json             Spieler-Notizen
 - chat-DATUM.log         ganzer erkannter Chat (abschaltbar: "logAllChat": false)
 - auffaellig-DATUM.log   nur markierte Nachrichten
