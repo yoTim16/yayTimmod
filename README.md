@@ -1,0 +1,37 @@
+# ModHelfer (Fabric, Minecraft 1.21.11)
+
+Reine Client-Mod. Du brauchst Fabric Loader (ab 0.18.1), Fabric API und Java 21.
+
+## Bauen
+    ./gradlew build          (Windows: gradlew.bat build)
+Die fertige Datei ist build/libs/modhelfer-1.0.0.jar (nicht die -sources.jar).
+Ab in den mods-Ordner, zusammen mit Fabric API.
+
+## Tasten (in den Steuerungsoptionen änderbar)
+- G  Straf-Menü (angeschauter Spieler ist vorausgewählt)
+- J  Filter-Chat
+- V  Schnellbefehle und Textbausteine
+- H  Filter-Fenster oben rechts ein/aus
+
+## Befehle
+- /mh strafe <Spieler>
+- /mh notiz <Spieler> <Text>
+- /mh wort add <Wort>   /mh wort remove <Wort>
+- /mh test <Text>       Filter ausprobieren
+- /mh reload            Config neu laden
+
+## Dateien in config/modhelfer/
+- config.json            Befehle, Gründe, Dauern, Textbausteine, Wortliste
+- notes.json             Spieler-Notizen
+- chat-DATUM.log         ganzer erkannter Chat (abschaltbar: "logAllChat": false)
+- auffaellig-DATUM.log   nur markierte Nachrichten
+
+## Wichtig
+- Die Straf-Befehle sind Beispiele im Stil gängiger Plugins (z. B. LiteBans).
+  Vanilla kennt kein warn, tempmute oder tempban. Prüfe mit /help oder frag dein Team.
+- "Befehl gesendet" in den Notizen heißt nicht, dass der Server ihn angenommen hat.
+- Wörter: "idiot" trifft nur das ganze Wort, "fick*" auch längere Wörter.
+- Bei Plugin-Chat wird der Absender aus der Zeile geraten. Nicks oder
+  ungewöhnliche Formate werden eventuell nicht erkannt.
+- Der Filter kann sich irren. Lies die Nachricht, bevor du bestrafst.
+- Frag die Serverleitung, ob die Mod erlaubt ist und ob du Chat speichern darfst.
