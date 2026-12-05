@@ -23,12 +23,7 @@ public final class Filter {
         List<String> reasons = new ArrayList<>();
         String lower = message.toLowerCase(Locale.ROOT);
 
-        String forWords = lower;
-        for (String allowed : config.allowedWords) {
-            if (allowed.isBlank()) continue;
-            forWords = forWords.replaceAll("(?<![\\p{L}\\p{N}])" + Pattern.quote(allowed.trim().toLowerCase(Locale.ROOT))
-                    + "(?![\\p{L}\\p{N}])", " ");
-        }
+        String forWords = withoutAllowed(message, config.allowedWords);
         for (String word : config.badWords) {
             if (containsWord(forWords, word)) {
                 reasons.add(word.startsWith(REGEX_PREFIX) ? "Regex" : "Wort: " + word);
@@ -55,6 +50,16 @@ public final class Filter {
         if (same >= config.spamRepeats || list.size() >= config.floodMessages) reasons.add("Spam");
 
         return reasons;
+    }
+
+    static String withoutAllowed(String message, List<String> allowedWords) {
+        String result = message.toLowerCase(Locale.ROOT);
+        for (String allowed : allowedWords) {
+            if (allowed.isBlank()) continue;
+            result = result.replaceAll("(?<![\\p{L}\\p{N}])" + Pattern.quote(allowed.trim().toLowerCase(Locale.ROOT))
+                    + "(?![\\p{L}\\p{N}])", " ");
+        }
+        return result;
     }
 
     /**

@@ -39,6 +39,14 @@ public class ModHelfer implements ClientModInitializer {
     private static final Filter FILTER = new Filter();
     private static final Hotkeys HOTKEYS = new Hotkeys();
     private static Supplier<Screen> pending;
+    private static final AutoMod AUTO = new AutoMod();
+    private static final Deque<AutoMod.Result> OUTBOX = new ArrayDeque<>();
+    private static final long SUGGESTION_MILLIS = 30_000;
+    private static AutoMod.Result suggestion;
+    private static long suggestedAt;
+    private static long lastPing;
+    private static KeyMapping confirm;
+    private static final Timers TIMERS = new Timers();
 
     public record Flagged(String time, String player, String message, String reasons) {}
 
@@ -52,6 +60,7 @@ public class ModHelfer implements ClientModInitializer {
         KeyMapping quick = key("quick", GLFW.GLFW_KEY_V, category);
         KeyMapping hud = key("hud", GLFW.GLFW_KEY_H, category);
         KeyMapping menu = key("menu", GLFW.GLFW_KEY_K, category);
+        confirm = key("confirm", GLFW.GLFW_KEY_N, category);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (pending != null) {
@@ -66,13 +75,16 @@ public class ModHelfer implements ClientModInitializer {
                 STORAGE.config.hud = !STORAGE.config.hud;
                 STORAGE.saveConfig();
             }
+            while (confirm.consumeClick()) confirmSuggestion();
+            while (!OUTBOX.isEmpty()) execute(OUTBOX.poll(), "automatisch");
             pollHotkeys(client);
+            runTimers(client);
         });
 
         // signierter Spielerchat (Vanilla)
         ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, timestamp) -> {
             String text = signed != null ? signed.signedContent() : message.getString();
-            if (sender != null) handle(sender.name(), text);
+            if (sender != null) handle(sender.name(), text, true, false);
             else handleLine(message.getString());
         });
         // Chat, den Server-Plugins als Systemnachricht schicken
@@ -88,6 +100,20 @@ public class ModHelfer implements ClientModInitializer {
                     say("/mh menu | strafe <Spieler> | notiz <Spieler> <Text> | wort add/remove <Wort> | profil <Name> | test <Text> | reload");
                     return 1;
                 })
+                .then(literal("auto")
+                        .then(literal("an").executes(c -> setAuto(true)))
+                        .then(literal("aus").executes(c -> setAuto(false))))
+                .then(literal("timer")
+                        .then(literal("an").executes(c -> {
+                            setTimers(true);
+                            say("Timer: an");
+                            return 1;
+                        }))
+                        .then(literal("aus").executes(c -> {
+                            setTimers(false);
+                            say("Timer: aus");
+                            return 1;
+                        })))
                 .then(literal("menu").executes(c -> {
                     pending = MainScreen::new;
                     return 1;
@@ -127,7 +153,7 @@ public class ModHelfer implements ClientModInitializer {
                             return 1;
                         }))))
                 .then(literal("test").then(argument("text", StringArgumentType.greedyString()).executes(c -> {
-                    List<String> reasons = handle("Testspieler", StringArgumentType.getString(c, "text"));
+                    List<String> reasons = handle("Testspieler", StringArgumentType.getString(c, "text"), true, true);
                     say(reasons.isEmpty() ? "Unauffällig." : "Erkannt: " + String.join(", ", reasons));
                     return 1;
                 })))
@@ -187,14 +213,29 @@ public class ModHelfer implements ClientModInitializer {
 
     private static void handleLine(String line) {
         String[] parsed = Filter.parseLine(line, onlineNames());
-        if (parsed != null) handle(parsed[0], parsed[1]);
+        if (parsed != null) handle(parsed[0], parsed[1], false, false);
     }
 
-    private static List<String> handle(String player, String text) {
+    private static List<String> handle(String player, String text, boolean verified, boolean test) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && player.equalsIgnoreCase(mc.player.getGameProfile().name())) return List.of();
         if (STORAGE.config.logAllChat) STORAGE.log("chat", player + ": " + text);
-        List<String> reasons = FILTER.check(player, text, System.currentTimeMillis(), STORAGE.config);
+        long now = System.currentTimeMillis();
+        if (!test) TIMERS.chatLine();
+        if (mc.player != null && STORAGE.config.pingName
+                && AutoMod.mentions(text, mc.player.getGameProfile().name(), STORAGE.config.pingWords)) {
+            ping(player, now);
+        }
+        List<String> reasons = new ArrayList<>(FILTER.check(player, text, now, STORAGE.config));
+        // ein Test darf nie etwas senden und braucht keine Pausen
+        Optional<AutoMod.Result> hit = (test ? new AutoMod() : AUTO).evaluate(player, text, verified, STORAGE.config, now);
+        hit.ifPresent(r -> reasons.add("Auto: " + r.rule().name));
+        if (hit.isPresent()) {
+            AutoMod.Result r = hit.get();
+            if (test) say("Auto-Regel würde " + (r.execute() ? "sofort senden: /" : "nachfragen: /") + r.command());
+            else if (r.execute()) OUTBOX.add(r);
+            else suggest(r, now);
+        }
         if (reasons.isEmpty()) return reasons;
         String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
         String joined = String.join(", ", reasons);
@@ -203,6 +244,77 @@ public class ModHelfer implements ClientModInitializer {
         STORAGE.log("auffaellig", player + " [" + joined + "]: " + text);
         if (STORAGE.config.sound) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f));
         return reasons;
+    }
+
+    private static void ping(String from, long now) {
+        if (now - lastPing < 2000) return;
+        lastPing = now;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.displayClientMessage(Component.literal(from + " hat dich erwähnt").withStyle(ChatFormatting.YELLOW), true);
+        }
+        if (STORAGE.config.pingSound) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0f));
+    }
+
+    /** Es wartet immer nur ein Vorschlag, damit die Taste nie ploetzlich jemand anderen trifft. */
+    private static void suggest(AutoMod.Result result, long now) {
+        if (suggestion != null && now - suggestedAt <= SUGGESTION_MILLIS) {
+            say(result.player() + " traf \"" + result.rule().name + "\". Siehe Filter-Chat.");
+            return;
+        }
+        suggestion = result;
+        suggestedAt = now;
+        say(result.player() + " traf \"" + result.rule().name + "\". " + confirm.getTranslatedKeyMessage().getString()
+                + " drücken (30 s): /" + result.command());
+    }
+
+    private static void confirmSuggestion() {
+        if (suggestion == null || System.currentTimeMillis() - suggestedAt > SUGGESTION_MILLIS) {
+            say("Kein Vorschlag offen.");
+        } else {
+            execute(suggestion, "bestätigt");
+        }
+        suggestion = null;
+    }
+
+    private static void execute(AutoMod.Result result, String how) {
+        if (Minecraft.getInstance().player == null) return;
+        send(result.command());
+        STORAGE.addNote(result.player(), "Regel \"" + result.rule().name + "\" " + how + ": /" + result.command());
+        STORAGE.log("auto", how + " " + result.player() + ": /" + result.command());
+        say("Gesendet (" + how + "): /" + result.command());
+    }
+
+    private static int setAuto(boolean on) {
+        STORAGE.config.autoEnabled = on;
+        if (!on) {
+            OUTBOX.clear();
+            suggestion = null;
+        }
+        STORAGE.saveConfig();
+        say("Auto-Strafen: " + (on ? "an" : "aus"));
+        return 1;
+    }
+
+    private static String serverName(Minecraft client) {
+        return client.getCurrentServer() == null ? "Einzelspieler" : client.getCurrentServer().ip;
+    }
+
+    public static void setTimers(boolean on) {
+        STORAGE.config.timersEnabled = on;
+        if (on) STORAGE.config.timerServer = serverName(Minecraft.getInstance());
+        TIMERS.reset();
+        STORAGE.saveConfig();
+    }
+
+    private static void runTimers(Minecraft client) {
+        Config c = STORAGE.config;
+        if (client.player == null || !c.timersEnabled || !c.timerServer.equalsIgnoreCase(serverName(client))) {
+            TIMERS.reset();
+            return;
+        }
+        TIMERS.tick(c.timers, System.currentTimeMillis())
+                .ifPresent(text -> send(text.startsWith("/") ? text : "say:" + text));
     }
 
     private static void renderHud(GuiGraphics graphics) {

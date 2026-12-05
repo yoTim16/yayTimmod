@@ -35,6 +35,8 @@ public class ActionEditScreen extends BaseScreen {
         button("Nach oben", left, 120, 100, () -> move(-1));
         button("Nach unten", left + 104, 120, 100, () -> move(1));
         button("Löschen", left + 208, 120, 100, () -> { config().quickActions.remove(action); onClose(); });
+        button("Text aus meinen Texten wählen", left, 186, 308,
+                () -> minecraft.setScreen(new TextPickScreen(this, text -> action.command = "say:" + text)));
         button("Fertig", width / 2 - 75, height - 28, 150, this::onClose);
     }
 

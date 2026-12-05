@@ -4,7 +4,7 @@ Reine Client-Mod. Du brauchst Fabric Loader (ab 0.18.1), Fabric API und Java 21.
 
 ## Bauen
     ./gradlew build          (Windows: gradlew.bat build)
-Die fertige Datei ist build/libs/modhelfer-1.1.0.jar (nicht die -sources.jar).
+Die fertige Datei ist build/libs/modhelfer-1.3.0.jar (nicht die -sources.jar).
 Ab in den mods-Ordner, zusammen mit Fabric API.
 
 ## Tasten (in den Steuerungsoptionen änderbar)
@@ -45,3 +45,16 @@ Ab in den mods-Ordner, zusammen mit Fabric API.
   ungewöhnliche Formate werden eventuell nicht erkannt.
 - Der Filter kann sich irren. Lies die Nachricht, bevor du bestrafst.
 - Frag die Serverleitung, ob die Mod erlaubt ist und ob du Chat speichern darfst.
+
+## Neu in 1.2
+- Namens-Ping: K, "Namens-Ping"
+- Auto-Strafen: K, "Auto-Strafen". Standardmaessig aus. N bestaetigt einen Vorschlag.
+- Notaus: /mh auto aus
+- Automatisch gesendet wird hoechstens 5x pro Minute und 1x pro Minute je Spieler.
+- Bei Plugin-Chat ist der Absender geraten. Jemand koennte eine Zeile faelschen,
+  deshalb ist "Auch Plugin-Chat" standardmaessig aus.
+
+## Neu in 1.3
+- K, "Auto-Texte und Timer": eigene Texte und Timer (Intervall in Minuten + Mindest-Chatzeilen)
+- Bei Schnellbefehlen: "Text aus meinen Texten waehlen"
+- Timer laufen nur auf dem Server, auf dem du sie eingeschaltet hast. Aus: /mh timer aus

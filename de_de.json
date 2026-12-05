@@ -4,5 +4,6 @@
   "key.modhelfer.flagged": "Filter-Chat öffnen",
   "key.modhelfer.quick": "Schnellbefehle öffnen",
   "key.modhelfer.hud": "Filter-Fenster ein/aus",
-  "key.modhelfer.menu": "ModHelfer Hauptmenü"
+  "key.modhelfer.menu": "ModHelfer Hauptmenü",
+  "key.modhelfer.confirm": "Auto-Vorschlag bestätigen"
 }

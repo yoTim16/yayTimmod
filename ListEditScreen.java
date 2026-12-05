@@ -49,7 +49,12 @@ public class ListEditScreen extends BaseScreen {
                 rebuildWidgets();
             });
         }
-        button("Zurück", width / 2 - 75, height - 28, 150, this::onClose);
+        if (words) {
+            button("Auto-Strafen...", left, height - 28, 150, () -> minecraft.setScreen(new AutoRulesScreen(this)));
+            button("Zurück", left + 158, height - 28, 150, this::onClose);
+        } else {
+            button("Zurück", width / 2 - 75, height - 28, 150, this::onClose);
+        }
     }
 
     @Override

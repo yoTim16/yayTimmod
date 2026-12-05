@@ -18,6 +18,8 @@ public class SettingsScreen extends BaseScreen {
         toggle(5, "Spam: " + c.spamRepeats + "x gleich", () -> c.spamRepeats = next(c.spamRepeats, 1, 2, 6));
         toggle(6, "Flood: " + c.floodMessages + " Nachrichten", () -> c.floodMessages = next(c.floodMessages, 1, 4, 12));
         toggle(7, "Zeitfenster: " + c.spamSeconds + " s", () -> c.spamSeconds = next(c.spamSeconds, 5, 5, 30));
+        button("Namens-Ping...", width / 2 - 154, 124, 150, () -> minecraft.setScreen(new PingScreen(this)));
+        button("Auto-Strafen...", width / 2 + 4, 124, 150, () -> minecraft.setScreen(new AutoRulesScreen(this)));
         button("Zurück", width / 2 - 75, height - 28, 150, this::onClose);
     }
 

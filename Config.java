@@ -34,6 +34,21 @@ public class Config {
     public boolean hud = true;
     public boolean quickHud = true;
     public boolean logAllChat = true;
+    public boolean pingName = true;
+    public boolean pingSound = true;
+    public List<String> pingWords = new ArrayList<>();
+    /** Auto-Strafen sind aus, bis du sie selbst einschaltest */
+    public boolean autoEnabled;
+    public List<AutoRule> autoRules = new ArrayList<>();
+    public List<String> autoExempt = new ArrayList<>();
+    public List<String> texts = new ArrayList<>(List.of(
+            "Bitte haltet euch an die Regeln. Danke!",
+            "Bitte kein Spam im Chat.",
+            "Fragen? Schreibt dem Team einfach an."));
+    /** Timer sind aus, bis du sie einschaltest, und laufen nur auf diesem Server */
+    public boolean timersEnabled;
+    public String timerServer = "";
+    public List<Timer> timers = new ArrayList<>();
     public Panel filterPanel = new Panel(1.0, 0.0, 220, 5);
     public Panel quickPanel = new Panel(0.0, 0.5, 130, 5);
     public Window quickWindow = new Window();
@@ -53,6 +68,28 @@ public class Config {
         if (quickPanel == null) quickPanel = d.quickPanel;
         if (quickWindow == null) quickWindow = d.quickWindow;
         if (style == null) style = d.style;
+        if (pingWords == null) pingWords = d.pingWords;
+        if (autoRules == null) autoRules = d.autoRules;
+        if (autoExempt == null) autoExempt = d.autoExempt;
+        for (List<?> list : List.of(pingWords, autoRules, autoExempt)) list.removeIf(Objects::isNull);
+        if (texts == null) texts = d.texts;
+        if (timers == null) timers = d.timers;
+        if (timerServer == null) timerServer = "";
+        texts.removeIf(Objects::isNull);
+        timers.removeIf(Objects::isNull);
+        for (Timer t : timers) {
+            if (t.name == null) t.name = "Timer";
+            if (t.messages == null) t.messages = new ArrayList<>();
+            t.messages.removeIf(Objects::isNull);
+        }
+        for (AutoRule r : autoRules) {
+            AutoRule blank = new AutoRule();
+            if (r.name == null) r.name = blank.name;
+            if (r.pattern == null) r.pattern = "";
+            if (r.command == null) r.command = "";
+            if (r.duration == null) r.duration = "";
+            if (r.reason == null) r.reason = "";
+        }
         for (List<?> list : List.of(punishments, durations, reasons, quickActions, badWords, allowedWords, allowedDomains)) {
             list.removeIf(Objects::isNull);
         }
@@ -65,6 +102,30 @@ public class Config {
             if (q.command == null) q.command = "";
         }
         return this;
+    }
+
+    public static class Timer {
+        public String name = "Neuer Timer";
+        public List<String> messages = new ArrayList<>();
+        public int minutes = 10;
+        /** so viele Nachrichten anderer Spieler muessen dazwischen liegen */
+        public int minLines = 5;
+        public boolean active = true;
+    }
+
+    public static class AutoRule {
+        public String name = "Neue Regel";
+        /** Woerter mit Komma getrennt, oder eine Regex */
+        public String pattern = "";
+        public boolean regex;
+        public String command = "mute {player} {reason}";
+        public String duration = "1d";
+        public String reason = "Beleidigung";
+        public boolean active = true;
+        /** false = erst mit Taste bestaetigen */
+        public boolean automatic;
+        /** auch automatisch, wenn der Absender nur aus der Chatzeile erkannt wurde */
+        public boolean pluginChat;
     }
 
     public static class Punishment {

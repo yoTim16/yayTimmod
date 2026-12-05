@@ -24,7 +24,10 @@ public class MainScreen extends BaseScreen {
         entry(11, "Style und Farben", () -> open(new StyleScreen(this)));
         entry(12, "Profil: " + ModHelfer.STORAGE.profile(), () -> open(new ProfileScreen(this)));
         entry(13, "Einstellungen", () -> open(new SettingsScreen(this)));
-        button("Schließen", width / 2 - 75, height - 28, 150, this::onClose);
+        entry(14, "Namens-Ping", () -> open(new PingScreen(this)));
+        entry(15, "Auto-Strafen", () -> open(new AutoRulesScreen(this)));
+        entry(16, "Auto-Texte und Timer", () -> open(new AutoTextScreen(this)));
+        entry(17, "Schließen", this::onClose);
     }
 
     private void entry(int index, String label, Runnable action) {
