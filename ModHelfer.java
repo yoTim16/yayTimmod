@@ -39,6 +39,12 @@ public class ModHelfer implements ClientModInitializer {
     private static final Filter FILTER = new Filter();
     private static final Hotkeys HOTKEYS = new Hotkeys();
     private static Supplier<Screen> pending;
+    private static final Map<String, List<String>> RECENT = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, List<String>> eldest) {
+            return size() > 300;
+        }
+    };
     private static final AutoMod AUTO = new AutoMod();
     private static final Deque<AutoMod.Result> OUTBOX = new ArrayDeque<>();
     private static final long SUGGESTION_MILLIS = 30_000;
@@ -222,6 +228,9 @@ public class ModHelfer implements ClientModInitializer {
         if (STORAGE.config.logAllChat) STORAGE.log("chat", player + ": " + text);
         long now = System.currentTimeMillis();
         if (!test) TIMERS.chatLine();
+        List<String> history = RECENT.computeIfAbsent(player.toLowerCase(Locale.ROOT), k -> new ArrayList<>());
+        history.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) + "  " + text);
+        if (history.size() > 30) history.remove(0);
         if (mc.player != null && STORAGE.config.pingName
                 && AutoMod.mentions(text, mc.player.getGameProfile().name(), STORAGE.config.pingWords)) {
             ping(player, now);
@@ -329,6 +338,11 @@ public class ModHelfer implements ClientModInitializer {
         if (c.quickHud && !rows.isEmpty()) {
             Hud.drawQuick(graphics, mc.font, c, rows, Hud.quickBox(c, rows.size(), graphics.guiWidth(), graphics.guiHeight()));
         }
+    }
+
+    /** Die letzten Nachrichten eines Spielers seit Spielstart. */
+    public static List<String> recent(String player) {
+        return RECENT.getOrDefault(player.toLowerCase(Locale.ROOT), List.of());
     }
 
     public static List<String> onlineNames() {

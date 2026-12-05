@@ -4,7 +4,7 @@ Reine Client-Mod. Du brauchst Fabric Loader (ab 0.18.1), Fabric API und Java 21.
 
 ## Bauen
     ./gradlew build          (Windows: gradlew.bat build)
-Die fertige Datei ist build/libs/modhelfer-1.3.0.jar (nicht die -sources.jar).
+Die fertige Datei ist build/libs/modhelfer-1.4.0.jar (nicht die -sources.jar).
 Ab in den mods-Ordner, zusammen mit Fabric API.
 
 ## Tasten (in den Steuerungsoptionen änderbar)
@@ -58,3 +58,7 @@ Ab in den mods-Ordner, zusammen mit Fabric API.
 - K, "Auto-Texte und Timer": eigene Texte und Timer (Intervall in Minuten + Mindest-Chatzeilen)
 - Bei Schnellbefehlen: "Text aus meinen Texten waehlen"
 - Timer laufen nur auf dem Server, auf dem du sie eingeschaltet hast. Aus: /mh timer aus
+
+## Neu in 1.4
+- Spielerauswahl mit Suchleiste (auch Offline-Namen)
+- Straf-Menue mit Reitern Strafe, Notizen, Chat; alle Optionen direkt anklickbar
