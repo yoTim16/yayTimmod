@@ -34,6 +34,14 @@ final class Layout {
         return new Box(position(panel.x, screenWidth, w), position(panel.y, screenHeight, h), w, h, scale);
     }
 
+    /** Welcher Eintrag im Filter-Fenster liegt unter der Maus? -1 = keiner. */
+    static int rowAt(Box box, double mx, double my, int rows) {
+        if (!box.contains(mx, my)) return -1;
+        double y = (my - box.y()) / box.scale() - 16;
+        int row = (int) Math.floor(y / 20);
+        return y >= 0 && row < rows ? row : -1;
+    }
+
     static boolean validColor(String hex) {
         return hex != null && hex.matches("#[0-9a-fA-F]{6}");
     }

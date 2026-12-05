@@ -4,7 +4,7 @@ Reine Client-Mod. Du brauchst Fabric Loader (ab 0.18.1), Fabric API und Java 21.
 
 ## Bauen
     ./gradlew build          (Windows: gradlew.bat build)
-Die fertige Datei ist build/libs/modhelfer-1.4.0.jar (nicht die -sources.jar).
+Die fertige Datei ist build/libs/modhelfer-1.5.0.jar (nicht die -sources.jar).
 Ab in den mods-Ordner, zusammen mit Fabric API.
 
 ## Tasten (in den Steuerungsoptionen änderbar)
@@ -62,3 +62,7 @@ Ab in den mods-Ordner, zusammen mit Fabric API.
 ## Neu in 1.4
 - Spielerauswahl mit Suchleiste (auch Offline-Namen)
 - Straf-Menue mit Reitern Strafe, Notizen, Chat; alle Optionen direkt anklickbar
+
+## Neu in 1.5
+- Chat oeffnen (T) und im Filter-Fenster eine Nachricht anklicken: Straf-Menue mit passendem Grund
+- Auch im grossen Filter-Chat (J) ist die ganze Zeile anklickbar

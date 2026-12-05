@@ -2,6 +2,7 @@ package de.modhelfer;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,10 +29,20 @@ public class FlaggedScreen extends BaseScreen {
         for (int i = offset; i < Math.min(ModHelfer.FLAGGED.size(), offset + rows); i++) {
             ModHelfer.Flagged f = ModHelfer.FLAGGED.get(i);
             shown.add(f);
-            button("Aktion", width - 66, 26 + (i - offset) * 24, 56, () -> minecraft.setScreen(new PunishScreen(f.player(), this)));
+            button("Aktion", width - 66, 26 + (i - offset) * 24, 56, () -> minecraft.setScreen(new PunishScreen(f, this)));
         }
         button("Leeren", width / 2 - 154, height - 28, 150, () -> { ModHelfer.FLAGGED.clear(); rebuildWidgets(); });
         button("Zurück", width / 2 + 4, height - 28, 150, this::onClose);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        double y = event.y() - 26;
+        int row = (int) Math.floor(y / 24);
+        if (event.button() != 0 || y < 0 || row >= shown.size()) return false;
+        minecraft.setScreen(new PunishScreen(shown.get(row), this));
+        return true;
     }
 
     @Override

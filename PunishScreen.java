@@ -22,10 +22,25 @@ public class PunishScreen extends BaseScreen {
     private String note = "";
     private boolean confirm;
     private int previewY;
+    private ModHelfer.Flagged evidence;
 
     public PunishScreen(String player, Screen parent) {
         super("Spieler: " + player, parent);
         this.player = player;
+    }
+
+    /** Aus dem Filter-Chat: Grund ist vorausgewaehlt, die Nachricht steht dabei. */
+    public PunishScreen(ModHelfer.Flagged message, Screen parent) {
+        this(message.player(), parent);
+        this.evidence = message;
+        String wanted = message.reasons().contains("Werbung") ? "Werbung"
+                : message.reasons().contains("Wort") || message.reasons().contains("Regex") ? "Beleidigung" : "Spam";
+        for (int i = 0; i < config().reasons.size(); i++) {
+            if (config().reasons.get(i).equalsIgnoreCase(wanted)) {
+                reason = i;
+                reasonPage = config().reasons.size() > 8 ? i / 7 : 0;
+            }
+        }
     }
 
     private static <T> T pick(List<T> list, int index) {
@@ -103,6 +118,10 @@ public class PunishScreen extends BaseScreen {
             minecraft.setScreen(null);
             ModHelfer.send(command);
             ModHelfer.STORAGE.addNote(player, "Befehl gesendet: /" + command);
+            if (evidence != null) {
+                ModHelfer.STORAGE.addNote(player, "Wegen Nachricht: " + evidence.message());
+                ModHelfer.FLAGGED.remove(evidence);
+            }
         });
     }
 
@@ -152,6 +171,9 @@ public class PunishScreen extends BaseScreen {
         int left = width / 2 - 154;
         if (tab == 0) {
             if (complete()) line(graphics, "/" + command(), left, previewY, 308, config().style.nameColor);
+            if (evidence != null) {
+                line(graphics, "Nachricht: " + evidence.message(), left, previewY + 34, 308, config().style.textColor);
+            }
             return;
         }
         List<String> lines = lines();

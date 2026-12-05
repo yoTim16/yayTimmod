@@ -8,6 +8,9 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -96,6 +99,13 @@ public class ModHelfer implements ClientModInitializer {
         // Chat, den Server-Plugins als Systemnachricht schicken
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) handleLine(message.getString());
+        });
+
+        // bei offenem Chat ist die Maus frei: Nachricht im Filter-Fenster anklicken
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof ChatScreen) {
+                ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !clickFlagged(s, event.x(), event.y(), event.button(), width, height));
+            }
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("modhelfer", "flagged"),
@@ -324,6 +334,18 @@ public class ModHelfer implements ClientModInitializer {
         }
         TIMERS.tick(c.timers, System.currentTimeMillis())
                 .ifPresent(text -> send(text.startsWith("/") ? text : "say:" + text));
+    }
+
+    /** true, wenn der Klick eine markierte Nachricht getroffen hat. */
+    private static boolean clickFlagged(Screen chat, double x, double y, int button, int width, int height) {
+        Config c = STORAGE.config;
+        if (button != 0 || !c.hud || FLAGGED.isEmpty() || Minecraft.getInstance().options.hideGui) return false;
+        int shown = Math.min(Layout.clamp(c.filterPanel.lines, 1, 10), FLAGGED.size());
+        int row = Layout.rowAt(Hud.filterBox(c, FLAGGED.size(), width, height), x, y, shown);
+        if (row < 0) return false;
+        Flagged hit = FLAGGED.get(row);
+        pending = () -> new PunishScreen(hit, null);
+        return true;
     }
 
     private static void renderHud(GuiGraphics graphics) {

@@ -53,7 +53,7 @@ final class Hud {
         g.pose().translate((float) box.x(), (float) box.y());
         g.pose().scale(box.scale(), box.scale());
         background(g, s, 0, 0, width, filterHeight(c, entries.size()));
-        text(g, font, s, "Filter-Chat", 4, 4, width - 8, s.titleColor);
+        text(g, font, s, "Filter-Chat (Chat öffnen + Klick)", 4, 4, width - 8, s.titleColor);
         for (int i = 0; i < count; i++) {
             ModHelfer.Flagged f = entries.get(i);
             int y = 16 + i * 20;
